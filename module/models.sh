@@ -3,7 +3,7 @@
 # MN 机型名  MI 原厂快充电流(mA)  MX 模块允许的电流上限  SC 单电荷泵分支上限(div_single_curr)
 # VQ 满电 FFC 截止电压(mV，模块不改，只用于重构表/显示)  V0 原厂关机电压  PW0 原厂私有协议功率  PWO 可选协议功率
 # SOC 处理器代号（dtbo 模板目录）  HZ 1=支持屏幕超频 165Hz/高刷切换（只有小米15 华星 o3_42 屏）  DEFT 非原厂底包时用的模板
-MODELS="dada haotian miro annibale warsaw pudding pandora popsicle nezha byron myron athens songyuan hongkong madrid"
+MODELS="dada haotian miro annibale warsaw pudding pandora popsicle nezha byron myron athens songyuan hongkong madrid vermeer"
 # SOC 处理器代号 = dtbo/<SOC>/ 模板目录（v8.7.0）：8750 骁龙8至尊版 / 8850 第五代骁龙8至尊版 / 8950、8975 小米18 系列（6.18 内核）
 # 6.12/6.18 内核机型（v8.7.0）：模板按 OS4 官方卡刷包里的原厂 dtbo 自动生成；私有协议节点布局与旧机型不同，不提供可选档位
 # 未收录模板的处理器（v8.8.0）：8550 骁龙8Gen2（红米K70 vermeer、POCO F6 Pro）/ 8650 骁龙8Gen3（红米K70 Pro manet、K70 至尊版以外的同代机型）
@@ -25,6 +25,10 @@ model_info(){
     songyuan) MN="红米K100 Pro Max";SOC=8850; MI=18400; MX=20500; SC=20000; VQ=4580; V0=2850; PW0=100; PWO="";        HZ=0; DEFT=songyuan_os4;;
     hongkong) MN="小米18 Pro";      SOC=8950; MI=18200; MX=20500; SC=20000; VQ=4590; V0=2850; PW0=100; PWO="";        HZ=0; DEFT=hongkong_os4;;
     madrid)   MN="小米18 Pro Max";  SOC=8975; MI=18000; MX=20500; SC=20000; VQ=4580; V0=2850; PW0=100; PWO="";        HZ=0; DEFT=madrid_os4;;
+    # 红米K70（v8.9.0，从官方 OS4.0.2.0.XNKCNXM 的 dtbo 逆向得到）：
+    # 原厂满速 12.1A（15.1-47.9°C）、断充 58.0°C、FFC 恒压 4530mV、fcc-max 12.3A、关机电压 3350mV。
+    # MI=MX：K70 模板只放温控降流阶梯，不含电流占位符，所以电流不可调（避免误改到 xm,* 的 µA 字段）
+    vermeer)  MN=红米K70;          SOC=8550; MI=12100; MX=12100; SC=12300; VQ=4530; V0=3350; PW0=120; PWO="";        HZ=0; DEFT=vermeer_os4;;
     *) return 1;;
   esac
   MODNAME="${MN}充电加速模块"; return 0
@@ -41,7 +45,7 @@ model_load(){
 # 处理器兜底（v8.8.0）：个别底包/移植包读不到 ro.soc.model，按机型代号兜底，避免被 platform_check 误挡
 # 红米K70 vermeer / POCO F6 Pro = SM8550，红米K70 Pro manet = SM8650
 code_soc(){ case "$1" in vermeer) echo 8550;; manet) echo 8650;; *) :;; esac; }
-model_names(){ echo "小米15 / 小米15 Pro / 红米K80 Pro / 红米K90 / 红米K90至尊版 / 小米17 / 17 Pro / 17 Pro Max / 17 Ultra / 17 Max / 红米K90 Pro Max / 红米K100 Pro / K100 Pro Max / 小米18 Pro / 18 Pro Max"; }
+model_names(){ echo "小米15 / 小米15 Pro / 红米K80 Pro / 红米K90 / 红米K90至尊版 / 小米17 / 17 Pro / 17 Pro Max / 17 Ultra / 17 Max / 红米K90 Pro Max / 红米K100 Pro / K100 Pro Max / 小米18 Pro / 18 Pro Max / 红米K70"; }
 # 未适配机型的处理器代号：ro.soc.model（SM8850 → 8850），读不到为空（逐项比对时用全部模板）
 soc_code(){ for k in ro.soc.model ro.vendor.soc.model ro.boot.hardware.sku; do v=$(getprop $k); case "$v" in SM[0-9][0-9][0-9][0-9]*) v=${v#SM}; echo ${v%%[!0-9]*}; return;; esac; done; }
 # 处理器校验（v8.7.1，v8.8.0 起加入 SM8550 / SM8650）：只支持高通骁龙 SM8550/8650/8750/8850/8950/8975；天玑、玄戒不做适配。

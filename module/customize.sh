@@ -27,9 +27,14 @@ fi
 # TL=1 时后面各步 dtbo 菜单默认选「不修改」，保证第一次刷入一定能装上模块本体
 TL=0; tpl_soc "$SOC" || TL=1
 if [ $TL = 1 ]; then
-  ui_print "- 处理器 SM$SOC 暂无已收录原厂 dtbo 模板：通用模式"
-  ui_print "  dtbo 逐项比对，只写原厂值吻合的项；比对不到就保持本机原厂（不会乱写）"
-  ui_print "  想完整适配可先跑 tools/k70-probe.sh 取原厂 dtbo，见 tools/k70-probe-readme.md"
+  if [ "$CODE" = vermeer ]; then
+    ui_print "- 处理器 SM$SOC：已有 K70 温控模板 vermeer_os4.tpl（按 OS4.0.2.0.XNKCNXM 原厂 dtbo 生成）"
+    ui_print "  模板只放宽温控降流阶梯，不改充电电流/断充温度；其它系统版本的 dtbo 会逐字节比对，不吻合就跳过"
+  else
+    ui_print "- 处理器 SM$SOC 暂无已收录原厂 dtbo 模板：通用模式"
+    ui_print "  dtbo 逐项比对，只写原厂值吻合的项；比对不到就保持本机原厂（不会乱写）"
+    ui_print "  想完整适配可先跑 tools/k70-probe.sh 取原厂 dtbo，见 tools/k70-probe-readme.md"
+  fi
 fi
 # 按机型写模块名与机型代号（运行时脚本、WebUI 读 $MODPATH/model）
 echo $CODE > $MODPATH/model
@@ -154,8 +159,14 @@ DI=-; DT=-; DV=-; DZ=-
 fa(){ echo "$(($1/1000)).$(($1%1000/100))A" | sed 's/\.0A$/A/'; }
 if [ $TL = 1 ]; then
   # 没有原厂模板的处理器（8550/8650）：默认不改 dtbo，先保证模块本体装得上；仍允许手动尝试
-  menu 1 "dtbo 快充电流" "SM$SOC 暂无原厂 dtbo 模板，逐项比对不一定有吻合项，失败会退出安装" "不修改电流（推荐）" "仍要尝试写入 $(fa $MX)（模块上限）"
-  [ $SEL = 2 ] && DI=$MX
+  if [ "$CODE" = vermeer ]; then
+    # K70：模板只放宽温控降流阶梯，不含电流占位符，所以这一步的作用是「应用模板」，电流本身不变
+    menu 1 "dtbo 温控降流放宽" "20V 输入侧第 3/4 档 4.5A/4.0A → 5.0A（100W 头可跑满）；电池侧第 3/4 档 7.9A/6.5A → 8.7A。电流与断充温度不动" "不修改（推荐，先确保装得上）" "应用温控放宽（5.0A / 100W）"
+    [ $SEL = 2 ] && DI=$MI
+  else
+    menu 1 "dtbo 快充电流" "SM$SOC 暂无原厂 dtbo 模板，逐项比对不一定有吻合项，失败会退出安装" "不修改电流（推荐）" "仍要尝试写入 $(fa $MX)（模块上限）"
+    [ $SEL = 2 ] && DI=$MX
+  fi
 elif [ "$GEN" = 1 ]; then
   menu 1 "dtbo 快充电流" "只改与已适配机型原厂值逐项吻合的满速温区，其余保持本机原厂" "修改为 $(fa $MI)" "修改为 $(fa $MX)（模块上限）" "不修改电流"
   case $SEL in 1) DI=$MI;; 2) DI=$MX;; esac

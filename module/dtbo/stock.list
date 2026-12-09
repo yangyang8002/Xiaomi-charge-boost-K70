@@ -73,4 +73,4 @@ ef2812c52bdd50932389021a436c40babafc4cee198dbfe8110c3e6c04ee8619 songyuan songyu
 7787872fdfee4ea53b160977edc6b5b375f1f0c2a3b4e76b46374dc62f9c6ef5 madrid madrid_os4 OS4.0.29.0.XEOCNXM
 e0cac2159cd26e7e23912940e7db978fac2cecb4ccfa60a3fcb874e25d68dc4c warsaw warsaw_os4c OS4.0.8.0.XHPCNXM
 8eda47535f93569cf4b7f515a62c71491f53a52a32bfdf1987fcf4e870e48b51 annibale annibale_os4 OS4.0.6.0.XPKCNXM
-# af39a8d91175ef8c75ba3b0d75f227a0317bf7247295b899bd9b651869f0ce55 vermeer vermeer_os4 OS4.0.2.0.XNKCNXM  <- 等 dtbo/8550/vermeer_os4.tpl 做好后再取消注释（单独加会报「缺少模板」）
+af39a8d91175ef8c75ba3b0d75f227a0317bf7247295b899bd9b651869f0ce55 vermeer vermeer_os4 OS4.0.2.0.XNKCNXM
