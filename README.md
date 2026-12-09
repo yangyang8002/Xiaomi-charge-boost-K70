@@ -6,7 +6,7 @@
 
 衍生自 [`aichiyunan/Xiaomi-charge-boost`](https://github.com/aichiyunan/Xiaomi-charge-boost) v8.7.3，本分支专注把 **红米 K70 / K70 Pro（`vermeer` / `manet`，SM8550 / SM8650）** 纳入支持
 
-![version](https://img.shields.io/badge/version-v8.8.2--k70-orange)
+![version](https://img.shields.io/badge/version-v8.8.3--k70-orange)
 ![k70](https://img.shields.io/badge/Redmi%20K70-vermeer%20%7C%20manet-critical)
 ![soc](https://img.shields.io/badge/SoC-SM8550%20%7C%20SM8650%20%7C%20SM8750%20%7C%20SM8850%20%7C%20SM8950%20%7C%20SM8975-blue)
 ![kernel](https://img.shields.io/badge/kernel-5.15%20%7C%206.6%20%7C%206.12%20%7C%206.18-blueviolet)
@@ -21,12 +21,12 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| [`releases/Micharge-boost_v8.8.2-k70.zip`](releases/Micharge-boost_v8.8.2-k70.zip) | 刷入包：已适配机型按模板写入；红米 K70 / K70 Pro 与同处理器其它小米/红米机型按通用模式安装（dtbo 逐项比对） |
+| [`releases/Micharge-boost_v8.8.3-k70.zip`](releases/Micharge-boost_v8.8.3-k70.zip) | 刷入包：已适配机型按模板写入；红米 K70 / K70 Pro 与同处理器其它小米/红米机型按通用模式安装（dtbo 逐项比对） |
 | [`module/`](module/) | 模块完整源码 |
 | [`tools/`](tools/) | K70 原厂 dtbo 采集工具 + 打包脚本 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 全部版本更新日志（v8.0.7 起，历史刷入包在 `releases/`） |
 
-md5：`410ade75164b53471084a3e94f6f282a`（2,089,743 字节）
+md5：`02da7fe644147c3e732b0c775393d29f`（2,089,743 字节）
 
 > 打包可复现：`python tools/build-zip.py`（条目用正斜杠、权限按安卓常规、时间戳固定）
 
