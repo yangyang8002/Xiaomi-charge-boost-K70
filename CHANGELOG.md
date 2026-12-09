@@ -2,6 +2,42 @@
 
 所有版本刷入包都在 [`releases/`](releases/) 目录。
 
+## v8.8.2-k70（2026-11-15）
+
+拿到 K70 官方完整 OTA（`vermeer-ota_full-OS4.0.2.0.XNKCNXM.zip`）后，从中提取了**真原厂 dtbo** 做逆向分析，结论见 [`docs/vermeer-dtbo-analysis.md`](docs/vermeer-dtbo-analysis.md)。
+
+### 提取与校验
+
+- `payload.bin` → 分区 `dtbo`，16 MiB，XZ 8 段解压；整文件 sha256 `a65c0278…c995d5` 与 payload manifest 记录**完全一致**
+- DT table 57 个 entry，total_size 14 726 354 字节，`total_size` sha256 = `af39a8d9…f0ce55`（`stock.list` 用这个）
+- AVB 指纹确认机型：`Redmi/vermeer/vermeer:13/TKQ1.221114.001/OS4.0.2.0.XNKCNXM`
+
+### 核心发现：K70 用的是 `xm_battmngr`，不是 `mca_*`
+
+- 全量扫描 57 个 entry，**0 个 `mca_*` 节点** —— 上游所有模板（`mca_strategy_quick_charge` / `mca_buckchg_jeita` / `strategy-fg` / `sc8585_master@6e` 等）对 K70 **全部不适用**，这印证了真机上「逐项比对没有可写入的项」
+- 真正的充电配置在 `/fragment@50/__overlay__/xm_battmngr`（entry 47/48/49，三份内容相同），共 25 个 `xm,*` 属性
+- 原厂参数：满速 **12.1 A**（15.1–47.9 °C）、断充 **58.0 °C**、FFC 恒压 **4530 mV**、非 FFC 恒压 4480 mV、`fcc-max-ua` 12.3 A、`icl-max-ua` 2.8 A
+- JEITA 分段（6 组）：0.984 / 1.968 / 4.92 / 7.872 / **12.1** / 4.92 A，切点在 −10 / 0 / 5 / 10 / 15 / 48 / 58 °C
+- 温控降流表 `xm,thermal-mitigation-pd-cp` 16 档：12.3 A → 0.29 A
+- `qcom,shutdown-voltage` 在**根节点**（`/fragment@N/__overlay__`），待改的 entry 组原厂值 **3350 mV**；不同 entry 组分别是 3200 / 3150 / 3350 / 3100
+
+### 三个「免重启」功能：确认不可行
+
+dtbo 里既无 `mca_charger_thermal`（`wired_thermal_remove` / `wired_chg_curr` 的来源），内核也没有 `mca_strategy_quickchg`。这些是 MCA 驱动运行时 sysfs 节点，K70 走高通 `qcom-battery` + `xm_battmngr` 路线，本机不存在这些节点。**不是 bug，模块已优雅降级。**
+
+### 新增产物
+
+- `module/dtbo/8550/vermeer.avb`：从真原厂 dtbo 提取的 712 字节 AVB 模板（首 8 字节 = 16 MiB 分区大小，salt `ef8bc780…de3682`），已验证与真实 dtbo 的 footer + vbmeta **逐字节一致**
+- `docs/vermeer-dtbo-analysis.md`：完整逆向分析（分区结构、AVB、全部 `xm,*` 属性值、JEITA 分段表、对模块各功能可行性的判定）
+- `module/dtbo/stock.list`：预置了 vermeer 那一行，**以注释形式**保留（必须和 `vermeer_os4.tpl` 同时启用，单独加会走到「缺少模板」报错）
+
+### 还没做（需确认后动手）
+
+- `module/dtbo/8550/vermeer_os4.tpl`：把 `xm_battmngr` 的属性写成模板行
+- `models.sh` 加 vermeer 条目（`MI=12100`、`VQ=4530`、`V0=3350`、`PW0=120`），并确定 `MX`
+- `apply.sh` 支持根节点属性的关机电压写入（现有模板只按节点名匹配）
+- 原因：`dtbopatch` 是 arm64 ELF，PC 上无法端到端验证；且原厂已 12.1 A / 58 °C，加多少需先确认电池与充电泵余量
+
 ## v8.8.1-k70（2026-11-15）
 
 真机反馈：模块在 K70 上正常安装、机型识别正确，但充电配置页有三个功能显示「本机不支持」。本版补充诊断能力并说明原因。

@@ -6,7 +6,7 @@
 
 衍生自 [`aichiyunan/Xiaomi-charge-boost`](https://github.com/aichiyunan/Xiaomi-charge-boost) v8.7.3，本分支专注把 **红米 K70 / K70 Pro（`vermeer` / `manet`，SM8550 / SM8650）** 纳入支持
 
-![version](https://img.shields.io/badge/version-v8.8.1--k70-orange)
+![version](https://img.shields.io/badge/version-v8.8.2--k70-orange)
 ![k70](https://img.shields.io/badge/Redmi%20K70-vermeer%20%7C%20manet-critical)
 ![soc](https://img.shields.io/badge/SoC-SM8550%20%7C%20SM8650%20%7C%20SM8750%20%7C%20SM8850%20%7C%20SM8950%20%7C%20SM8975-blue)
 ![kernel](https://img.shields.io/badge/kernel-5.15%20%7C%206.6%20%7C%206.12%20%7C%206.18-blueviolet)
@@ -21,12 +21,12 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| [`releases/Micharge-boost_v8.8.1-k70.zip`](releases/Micharge-boost_v8.8.1-k70.zip) | 刷入包：已适配机型按模板写入；红米 K70 / K70 Pro 与同处理器其它小米/红米机型按通用模式安装（dtbo 逐项比对） |
+| [`releases/Micharge-boost_v8.8.2-k70.zip`](releases/Micharge-boost_v8.8.2-k70.zip) | 刷入包：已适配机型按模板写入；红米 K70 / K70 Pro 与同处理器其它小米/红米机型按通用模式安装（dtbo 逐项比对） |
 | [`module/`](module/) | 模块完整源码 |
 | [`tools/`](tools/) | K70 原厂 dtbo 采集工具 + 打包脚本 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 全部版本更新日志（v8.0.7 起，历史刷入包在 `releases/`） |
 
-md5：`26483ce4c3fdc7094003339feeacf46a`（2,089,183 字节）
+md5：`410ade75164b53471084a3e94f6f282a`（2,089,743 字节）
 
 > 打包可复现：`python tools/build-zip.py`（条目用正斜杠、权限按安卓常规、时间戳固定）
 
@@ -36,13 +36,33 @@ md5：`26483ce4c3fdc7094003339feeacf46a`（2,089,183 字节）
 
 | 机型 | 代号 | 处理器 | 当前状态 |
 | --- | --- | --- | --- |
-| 红米 K70（同 POCO F6 Pro） | `vermeer` | SM8550 骁龙 8 Gen 2 | ✅ 可刷入（通用模式）· ⏳ 原厂 dtbo 模板待补 |
-| 红米 K70 Pro | `manet` | SM8650 骁龙 8 Gen 3 | ✅ 可刷入（通用模式）· ⏳ 原厂 dtbo 模板待补 |
+| 红米 K70（同 POCO F6 Pro） | `vermeer` | SM8550 骁龙 8 Gen 2 | ✅ 可刷入（通用模式）· 📄 原厂 dtbo 已解析，模板待做 |
+| 红米 K70 Pro | `manet` | SM8650 骁龙 8 Gen 3 | ✅ 可刷入（通用模式）· ⏳ 原厂 dtbo 待解析 |
 | 红米 K70E（`duchamp`）、K70 至尊版（`rothko`） | — | 联发科天玑 | ❌ 不做适配，刷入时提示后退出 |
 
 **已生效**：模块本体、充电监测 WebUI、充电记录、公版 PPS 解锁、低电量延迟关机。
 
-**dtbo 侧**（通用模式，逐项比对）：
+### 📄 K70 原厂 dtbo 已从官方固件解析完成
+
+从 `vermeer-ota_full-OS4.0.2.0.XNKCNXM.zip` 提取真原厂 dtbo（16 MiB，sha256 与 payload manifest 一致），完整逆向结果见 [`docs/vermeer-dtbo-analysis.md`](docs/vermeer-dtbo-analysis.md)。
+
+**最重要的一条**：K70 的 dtbo 里 **一个 `mca_*` 节点都没有**，充电配置在 `xm_battmngr` 的 `xm,*` 属性上。所以上游那套模板对 K70 完全不适用，需要另做一套。
+
+原厂值（entry 47/48/49，三份相同）：
+
+| 项 | 原厂值 |
+| --- | --- |
+| 满速快充电流（15.1–47.9 °C） | **12.1 A** |
+| 断充温度 | **58.0 °C** |
+| FFC 恒压 / 非 FFC 恒压 | 4530 mV / 4480 mV |
+| `fcc-max-ua` / `icl-max-ua` | 12.3 A / 2.8 A |
+| 关机电压（本 entry 组） | 3350 mV |
+
+已收录 `module/dtbo/8550/vermeer.avb`（712 字节 AVB 模板，与真实 dtbo 的 footer+vbmeta 逐字节一致）。
+
+**还没做**：`vermeer_os4.tpl`（把 `xm_battmngr` 属性写成模板）+ `models.sh` 机型条目 + 根节点关机电压支持。原因见分析文档。
+
+**dtbo 侧**（当前通用模式，逐项比对）：
 
 - 不依赖机型模板就会写的项：`drop_fv_cycle`（关闭循环降压）、`drop_fcc_para`（循环降流门槛）、`quick_chg_fv_hys` 还原、WebUI 满充截止电压
 - 需要模板里存在对应节点行才写的项：快充电流、断充温度、关机电压
