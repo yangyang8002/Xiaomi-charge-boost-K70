@@ -6,7 +6,7 @@
 
 衍生自 [`aichiyunan/Xiaomi-charge-boost`](https://github.com/aichiyunan/Xiaomi-charge-boost) v8.7.3，本分支专注把 **红米 K70 / K70 Pro（`vermeer` / `manet`，SM8550 / SM8650）** 纳入支持
 
-![version](https://img.shields.io/badge/version-v8.9.0--k70-orange)
+![version](https://img.shields.io/badge/version-v8.9.1--k70-orange)
 ![k70](https://img.shields.io/badge/Redmi%20K70-vermeer%20%7C%20manet-critical)
 ![soc](https://img.shields.io/badge/SoC-SM8550%20%7C%20SM8650%20%7C%20SM8750%20%7C%20SM8850%20%7C%20SM8950%20%7C%20SM8975-blue)
 ![kernel](https://img.shields.io/badge/kernel-5.15%20%7C%206.6%20%7C%206.12%20%7C%206.18-blueviolet)
@@ -21,12 +21,12 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| [`releases/Micharge-boost_v8.9.0-k70.zip`](releases/Micharge-boost_v8.9.0-k70.zip) | 刷入包：已适配机型按模板写入；红米 K70 / K70 Pro 与同处理器其它小米/红米机型按通用模式安装（dtbo 逐项比对） |
+| [`releases/Micharge-boost_v8.9.1-k70.zip`](releases/Micharge-boost_v8.9.1-k70.zip) | 刷入包：已适配机型按模板写入；红米 K70 / K70 Pro 与同处理器其它小米/红米机型按通用模式安装（dtbo 逐项比对） |
 | [`module/`](module/) | 模块完整源码 |
 | [`tools/`](tools/) | K70 原厂 dtbo 采集工具 + 打包脚本 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 全部版本更新日志（v8.0.7 起，历史刷入包在 `releases/`） |
 
-md5：`f1a4225da93b2ec55749e7f0d6159ff7`（2,091,181 字节）
+md5：`3854cd03b136e71dd918b080e0c06b23`（2,090,153 字节）
 
 > 打包可复现：`python tools/build-zip.py`（条目用正斜杠、权限按安卓常规、时间戳固定）
 
@@ -36,11 +36,19 @@ md5：`f1a4225da93b2ec55749e7f0d6159ff7`（2,091,181 字节）
 
 | 机型 | 代号 | 处理器 | 当前状态 |
 | --- | --- | --- | --- |
-| 红米 K70（同 POCO F6 Pro） | `vermeer` | SM8550 骁龙 8 Gen 2 | ✅ 可刷入（模板模式）· 温控降流放宽已实现 |
+| 红米 K70（同 POCO F6 Pro） | `vermeer` | SM8550 骁龙 8 Gen 2 | ✅ 可刷入（无模板模式）· dtbo 改动已撤回（见下） |
 | 红米 K70 Pro | `manet` | SM8650 骁龙 8 Gen 3 | ✅ 可刷入（通用模式）· ⏳ 原厂 dtbo 待解析 |
 | 红米 K70E（`duchamp`）、K70 至尊版（`rothko`） | — | 联发科天玑 | ❌ 不做适配，刷入时提示后退出 |
 
 **已生效**：模块本体、充电监测 WebUI、充电记录、公版 PPS 解锁、低电量延迟关机。
+
+### ⚠️ v8.9.0 的 dtbo 温控模板已撤回
+
+真机实测（vermeer / OS4.0.2.0.XNKCNXM / KernelSU）发现：模块的 `dtbomulti` 为了消除"同名节点出现 3 次"的歧义，会把其它 entry 的 phandle 清零再还原；K70 的 57 个 entry 是**异构**的，还原不干净 —— **39/57 个 entry 的 phandle 被打断**。有启动风险，所以模板已删除，**请不要刷 v8.9.0**。
+
+另外实机 `/proc/device-tree` 里**没有** `xm_battmngr`，改 dtbo 那 3 个 entry 是否真的生效尚未确认。
+
+**好消息**：「解除温控降速」不是做不了 —— K70 有 QTI 的运行时节点 `/sys/class/qcom-battery/thermal_remove`（以及 `restrict_cur`、`restrict_chg`、`charging_suspend_battery`），免重启可写，比改 dtbo 安全得多。下一版适配。
 
 ### 📄 K70 原厂 dtbo 已从官方固件解析完成
 

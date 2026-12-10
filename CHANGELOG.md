@@ -2,6 +2,57 @@
 
 所有版本刷入包都在 [`releases/`](releases/) 目录。
 
+## v8.9.1-k70（2026-12-10）⚠️ 撤回 v8.9.0 的 dtbo 模板
+
+**v8.9.0 的 dtbo 温控模板已删除，不要刷 v8.9.0。** 通过无线调试连上真机（vermeer / OS4.0.2.0.XNKCNXM / KernelSU）实测，发现两个问题。
+
+### 问题一：`dtbomulti` 会破坏 K70 的 dtbo（已确认）
+
+在真机上用模块自带的 `dtbopatch` 对真实 dtbo 分区（24 MiB，57 个 entry）做 patch，输出到临时文件（不写分区），结果：
+
+- ✅ 目标值改对了：entry 47/48/49 的 `xm,thermal-mitigation-pd` 档3/档4 → 5.0A，`-pd-cp` → 8.7A
+- ❌ **但 39 / 57 个 entry 里的 phandle 值被清零且没有还原**（例：`phandle = 2` → `0`）
+
+原因：`dtbomulti` 为了消除「同名节点出现 3 次」的歧义，会把其它 entry 的节点 phandle 清零，打完补丁再还原。K70 的 57 个 entry 是**异构**的（不同板型），这个 mask/unmask 循环没还原干净。上游写在注释里的是「6.12 起多个**内容相同**的 entry」，异构 dtbo 不在设计范围内。
+
+phandle 被打断会让 DT 里的引用（regulator / panel 等）无法解析，**有启动风险**。所以 v8.9.0 的模板必须撤回。
+
+### 问题二：活动 DT 里根本没有 `xm_battmngr`
+
+从 `/proc/device-tree` 看实机 DT：根节点只有 19 项，`model = "Qualcomm Technologies, Inc. 8550 vermeer"`，**没有 `xm_battmngr`，也没有任何 charger/battery 节点**。
+
+而 dmesg 里 `BATTERY_CHG: xm_batt_update_work` 驱动在正常运行。这说明充电参数**不一定来自 dtbo 里那 3 个 entry**——改它们有可能根本不生效。在确认这一点之前，不应该动 dtbo。
+
+### 重要发现：K70 有 QTI 的运行时温控节点
+
+之前判断「三个免重启功能做不了」，是因为模块只找小米 MCA 的 `xm_power` 节点。实测 K70 上**有另一套等价节点**：
+
+| 节点 | 值 | 权限 | 对应功能 |
+| --- | --- | --- | --- |
+| `/sys/class/qcom-battery/thermal_remove` | 0 | `644 root`（可写） | **解除温控降速** |
+| `/sys/class/qcom-battery/restrict_cur` | 1000000 | `644 root`（可写） | 温控限流 |
+| `/sys/class/qcom-battery/restrict_chg` | 0 | `644 root`（可写） | 限制充电 |
+| `/sys/class/qcom-battery/charging_suspend_battery` | 0 | `644 root`（可写） | 暂停充电 |
+| `/sys/class/qcom-battery/apdo_max` | 33 | 只读 | 充电头 PPS 能力（WebUI 可显示） |
+
+还有 `max_life_vol = 4544` mV、`max_life_temp = 44` °C（电池寿命限压/限温）、`bq2597x_*`（电荷泵，`chip_ok=1`）。
+
+**结论修正**：「解除温控降速」在 K70 上不是做不了，是之前找错了节点。下一版把 `tr.sh` 指向 `thermal_remove`/`restrict_cur` 即可，属于免重启的运行时改动，比改 dtbo 安全得多。
+
+### 本版改动
+
+- 删除 `module/dtbo/8550/vermeer_os4.tpl`（撤回）
+- 移除 `stock.list` 里的 vermeer 行，`models.sh` 的 `DEFT` 置空
+- 保留 vermeer 机型条目（`MI=MX=12100`、`SC=12300`、`VQ=4530`、`V0=3350`、`PW0=120`、`SOC=8550`），这些是从原厂 dtbo 逆向得到的真实参数，本身有用
+- 保留 `module/dtbo/8550/vermeer.avb`（712 字节，从官方固件提取，与真实 dtbo 的 footer+vbmeta 逐字节一致）
+
+### 下一步（待做）
+
+1. 把 `tr.sh` / `cc.sh` 适配到 QTI 节点（`thermal_remove`、`restrict_cur`、`restrict_chg`），恢复「解除温控降速」「实时充电电流」
+2. 先确认充电参数的真实来源（dtbo 那 3 个 entry 是否被使用），再决定要不要碰 dtbo
+3. 如果确实要改 dtbo，需要写一个**逐 entry 就地改写**的 patcher（等长替换 4 个 cell + 重算 AVB），不能再用 `dtbomulti` 的 mask 机制
+
+
 ## v8.9.0-k70（2026-12-09）
 
 K70 第一个**真正生效**的 dtbo 修改：放宽温控降流阶梯。配合 100W PD 充电头，目标是让功率从 79W 抬到 100W。

@@ -28,7 +28,7 @@ model_info(){
     # 红米K70（v8.9.0，从官方 OS4.0.2.0.XNKCNXM 的 dtbo 逆向得到）：
     # 原厂满速 12.1A（15.1-47.9°C）、断充 58.0°C、FFC 恒压 4530mV、fcc-max 12.3A、关机电压 3350mV。
     # MI=MX：K70 模板只放温控降流阶梯，不含电流占位符，所以电流不可调（避免误改到 xm,* 的 µA 字段）
-    vermeer)  MN=红米K70;          SOC=8550; MI=12100; MX=12100; SC=12300; VQ=4530; V0=3350; PW0=120; PWO="";        HZ=0; DEFT=vermeer_os4;;
+    vermeer)  MN=红米K70;          SOC=8550; MI=12100; MX=12100; SC=12300; VQ=4530; V0=3350; PW0=120; PWO="";        HZ=0; DEFT="";;
     *) return 1;;
   esac
   MODNAME="${MN}充电加速模块"; return 0
