@@ -15,6 +15,7 @@
 """
 import argparse
 import hashlib
+import json
 import os
 import re
 import sys
@@ -104,6 +105,42 @@ def md5(path):
     return h.hexdigest()
 
 
+# ---------------------------------------------------------------- 更新渠道
+# Magisk / KernelSU 都支持 module.prop 里的 updateJson=<URL>，返回下面这个 JSON 就会
+# 在模块页显示「有新版本」并提供下载。这里在每次打包时自动生成，保证版本号不会不同步。
+GH_REPO = "yangyang8002/Xiaomi-charge-boost-K70"
+GH_RAW = "https://raw.githubusercontent.com/" + GH_REPO + "/main"
+UPDATE_JSON = os.path.join(ROOT, "update.json")
+
+
+def read_version_code():
+    prop = os.path.join(SRC, "module.prop")
+    with open(prop, "r", encoding="utf-8") as f:
+        for line in f:
+            m = re.match(r"^versionCode=(\d+)\s*$", line)
+            if m:
+                return int(m.group(1))
+    raise SystemExit("! module.prop 里没有 versionCode=")
+
+
+def write_update_json(ver):
+    zip_name = "Micharge-boost_%s.zip" % ver
+    data = {
+        # Magisk 要求字段
+        "version": ver,
+        "versionCode": read_version_code(),
+        "zipUrl": "https://github.com/%s/releases/download/%s/%s" % (GH_REPO, ver, zip_name),
+        "changelog": GH_RAW + "/CHANGELOG.md",
+        # 额外信息（部分管理器会显示，其余忽略）
+        "repo": "https://github.com/" + GH_REPO,
+        "readme": GH_RAW + "/README.md",
+    }
+    with open(UPDATE_JSON, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    return UPDATE_JSON
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", help="输出 zip 路径")
@@ -140,6 +177,8 @@ def main():
         print("! 校验失败：" + "; ".join(problems))
         return 1
     print("校验通过：关键条目齐全，无反斜杠、无 ./ 前缀，zip 完整")
+    uj = write_update_json(ver)
+    print("更新渠道: %s" % uj)
     return 0
 
 

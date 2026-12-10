@@ -2,6 +2,56 @@
 
 所有版本刷入包都在 [`releases/`](releases/) 目录。
 
+## v8.9.2-k70（2026-12-10）更新渠道 + 充电功率实测结论
+
+### 1. 加了更新渠道
+
+`module.prop` 新增 `updateJson`，Magisk / KernelSU 的模块页会显示「有新版本」并可直接下载：
+
+```
+updateJson=https://raw.githubusercontent.com/yangyang8002/Xiaomi-charge-boost-K70/main/update.json
+```
+
+`update.json` 由 `tools/build-zip.py` 在每次打包时**自动生成**（读 `module.prop` 的 `version` / `versionCode`，拼出 release 下载地址），不会出现版本号不同步。字段按 Magisk 规范：`version` / `versionCode` / `zipUrl` / `changelog`。
+
+### 2. 实测：79W 不是温控限的，是 PPS 的物理天花板
+
+插着 100W PD/PPS 充电头（`apdo_max=100`、`power_max=100`、`pd_verifed=1`、`real_type=PD_PPS`），从 SOC 17% 采样 60 次：
+
+| 阶段 | VBUS | 双泵总电流 | 输入功率 | 电池功率 | SOC |
+| --- | --- | --- | --- | --- | --- |
+| 爬升 | 16.1 → 17.1 V | 1.7 → 4.3 A | 28 → 82 W | 43 → 69 W | 17 → 27% |
+| 平台 | **17.1 V** | **4.3 A** | **~82 W** | ~64-69 W | 24-27% |
+
+关键数据（真机读到的）：
+
+- `bq2597x_bus_current = 2254 mA` + `bq2597x_slave_bus_current = 2043 mA` → **双电荷泵并联，总输入 4.3 A**
+- `bq2597x_battery_voltage = 4163 mV`
+- 输入 ~82W → 电池 ~69W，效率 84%，符合电荷泵正常水平
+
+**为什么卡在 79-82W：**
+
+- 电荷泵是 4:1 架构，输入电压被锁在 **≈ 4 × 电池电压 ≈ 17V**，不可能拉到 20V（拉到 20V 输出就 5V > 电池 4.2V）
+- 标准 USB PD/PPS 的上限是 **5A**
+- 所以理论上限 = 17.1V × 5A ≈ **85W**，实测 82W 已经贴着天花板
+
+**结论：这个 100W PPS 头在 K70 上就是 80W 左右封顶，跟温控、跟 dtbo 都无关。** 想上 120W 只能用原装 120W 头（走小米私有协议 20V/6A）。修改 `thermal-mitigation` 阶梯或 `thermal_remove` 都**不会**提高这个上限。
+
+### 3. 顺带确认：温控当时并没有在限流
+
+- `restrict_cur` 全程恒定 `1000000`，没有任何下调
+- `thermal_remove` 全程 `0`
+- 电池温度 32.8 → 38.6 °C，远未到 `max_life_temp = 44 °C`
+- `sconfig` 在 900 / 907 之间小幅跳动，功率没有随之下降
+
+所以「解除温控降速」在正常情况下也用不上；真要等电池接近 44 °C 才可能触发。**不建议为了抢功率去覆盖 `thermal_remove`** —— 那是电池寿命保护。
+
+### 本版说明
+
+- 更新渠道：`update.json` + `module.prop` 的 `updateJson`
+- dtbo 模板仍为撤回状态（见 v8.9.1）
+
+
 ## v8.9.1-k70（2026-12-10）⚠️ 撤回 v8.9.0 的 dtbo 模板
 
 **v8.9.0 的 dtbo 温控模板已删除，不要刷 v8.9.0。** 通过无线调试连上真机（vermeer / OS4.0.2.0.XNKCNXM / KernelSU）实测，发现两个问题。
